@@ -3,16 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Světová divadla | Růžová mapa kultury</title>
+    <title>Světová divadla | 3D Růžový glóbus</title>
     
-    <!-- Leaflet CSS pro interaktivní mapu -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <!-- Google Fonts pro elegantní písmo -->
+    <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <!-- Globe.gl pro 3D zeměkouli -->
+    <script src="https://unpkg.com/globe.gl"></script>
 
     <style>
         :root {
-            --bg-pink: #fff0f5;
+            --bg-pink: #ffe4ec;
             --primary-pink: #d81b60;
             --soft-pink: #f8bbd0;
             --dark-rose: #880e4f;
@@ -22,89 +23,161 @@
         body, html {
             margin: 0;
             padding: 0;
+            width: 100%;
             height: 100%;
+            overflow: hidden;
             font-family: 'Poppins', sans-serif;
-            background-color: var(--bg-pink);
+            background: radial-gradient(circle at center, #fff0f5 0%, #f8bbd0 100%);
             color: var(--text-color);
-            display: flex;
-            flex-direction: column;
         }
 
+        /* Horní panel s nadpisem a filtry */
         header {
-            background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%);
-            padding: 15px 30px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(255, 240, 245, 0.88);
+            backdrop-filter: blur(8px);
+            padding: 15px 20px;
+            box-sizing: border-box;
             text-align: center;
-            box-shadow: 0 4px 15px rgba(216, 27, 96, 0.15);
-            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(216, 27, 96, 0.15);
+            z-index: 10;
             border-bottom: 2px solid #f48fb1;
         }
 
         header h1 {
             margin: 0;
             font-family: 'Playfair Display', serif;
-            font-size: 2rem;
+            font-size: 1.8rem;
             color: var(--dark-rose);
-            letter-spacing: 0.5px;
         }
 
         header p {
-            margin: 5px 0 0;
-            font-size: 0.95rem;
+            margin: 4px 0 12px;
+            font-size: 0.9rem;
             color: var(--primary-pink);
         }
 
-        #map {
-            flex-grow: 1;
-            width: 100%;
-            z-index: 1;
+        /* Tlačítka pro filtrování žánrů */
+        .filter-bar {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
         }
 
-        /* Růžový filtr pro mapové podklady */
-        .leaflet-tile-pane {
-            filter: sepia(25%) hue-rotate(305deg) saturate(140%) brightness(98%);
+        .filter-btn {
+            background-color: #ffffff;
+            color: var(--dark-rose);
+            border: 1.5px solid var(--primary-pink);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
         }
 
-        /* Vlastní růžové špendlíky */
-        .custom-pin {
+        .filter-btn:hover {
+            background-color: #fce4ec;
+        }
+
+        .filter-btn.active {
             background-color: var(--primary-pink);
-            width: 22px;
-            height: 22px;
-            border-radius: 50% 50% 50% 0;
-            transform: rotate(-45deg);
-            border: 3px solid #ffffff;
-            box-shadow: 0 3px 8px rgba(136, 14, 79, 0.5);
+            color: #ffffff;
+            box-shadow: 0 3px 10px rgba(216, 27, 96, 0.3);
+        }
+
+        /* Kontejner pro zeměkouli */
+        #globeViz {
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        #globeViz:active {
+            cursor: grabbing;
+        }
+
+        /* Špendlíky na glóbusu */
+        .pin-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transform: translate(-50%, -100%);
             transition: transform 0.2s ease;
         }
 
-        .custom-pin:hover {
-            transform: rotate(-45deg) scale(1.2);
-            background-color: var(--dark-rose);
+        .pin-wrapper:hover {
+            transform: translate(-50%, -100%) scale(1.2);
+            z-index: 100;
         }
 
-        /* Design vyskakovacího okna (Popup) */
-        .leaflet-popup-content-wrapper {
+        .pin-dot {
+            width: 16px;
+            height: 16px;
+            background-color: var(--primary-pink);
+            border: 2.5px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(216, 27, 96, 0.8);
+        }
+
+        .pin-label {
+            background: rgba(255, 255, 255, 0.92);
+            color: var(--dark-rose);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            margin-top: 3px;
+            white-space: nowrap;
+            border: 1px solid var(--soft-pink);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* Karta s detailem divadla po kliknutí */
+        #theater-card {
+            position: absolute;
+            bottom: 30px;
+            right: 30px;
+            width: 310px;
+            max-width: calc(100% - 60px);
             background-color: #fff5f8;
-            border: 2px solid var(--soft-pink);
-            border-radius: 15px;
-            box-shadow: 0 8px 20px rgba(216, 27, 96, 0.2);
+            border: 2px solid var(--primary-pink);
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(136, 14, 79, 0.25);
+            z-index: 20;
+            display: none;
+            animation: slideUp 0.25s ease-out;
         }
 
-        .leaflet-popup-tip {
-            background-color: #fff5f8;
-            border-bottom: 2px solid var(--soft-pink);
-            border-right: 2px solid var(--soft-pink);
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
-        .theater-popup {
-            padding: 5px;
-            max-width: 260px;
+        .close-btn {
+            position: absolute;
+            top: 12px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 1.4rem;
+            color: var(--primary-pink);
+            cursor: pointer;
+            line-height: 1;
         }
 
-        .theater-popup h3 {
-            margin: 0 0 4px;
+        #theater-card h3 {
+            margin: 0 20px 4px 0;
             font-family: 'Playfair Display', serif;
             color: var(--dark-rose);
-            font-size: 1.2rem;
+            font-size: 1.3rem;
         }
 
         .theater-city {
@@ -113,16 +186,32 @@
             letter-spacing: 1px;
             color: var(--primary-pink);
             font-weight: 600;
-            margin-bottom: 10px;
             display: block;
+            margin-bottom: 8px;
+        }
+
+        .genre-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 12px;
+        }
+
+        .genre-tag {
+            background-color: var(--soft-pink);
+            color: var(--dark-rose);
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 10px;
         }
 
         .repertoire-box {
             background-color: #ffffff;
             border-left: 3px solid var(--primary-pink);
-            padding: 8px 10px;
+            padding: 10px 12px;
             border-radius: 0 8px 8px 0;
-            margin-bottom: 12px;
+            margin-bottom: 15px;
             font-size: 0.85rem;
         }
 
@@ -134,18 +223,18 @@
 
         .repertoire-box ul {
             margin: 0;
-            padding-left: 16px;
+            padding-left: 18px;
         }
 
         .program-btn {
             display: block;
             text-align: center;
             background-color: var(--primary-pink);
-            color: #ffffff !important;
+            color: #ffffff;
             text-decoration: none;
-            padding: 8px 12px;
-            border-radius: 20px;
-            font-size: 0.85rem;
+            padding: 10px 14px;
+            border-radius: 25px;
+            font-size: 0.88rem;
             font-weight: 600;
             transition: background-color 0.2s ease;
         }
@@ -159,121 +248,216 @@
 
     <header>
         <h1>Světová divadla & Aktuální program</h1>
-        <p>Klikni na růžový špendlík a zjisti, co se právě hraje na nejslavnějších scénách světa</p>
+        <p>Otáčej zeměkouli myší, filtruj žánry a klikni na špendlík pro zobrazení repertoáru</p>
+        <div class="filter-bar">
+            <button class="filter-btn active" data-genre="all">Všechna divadla</button>
+            <button class="filter-btn" data-genre="Opera">Opera</button>
+            <button class="filter-btn" data-genre="Balet">Balet</button>
+            <button class="filter-btn" data-genre="Činohra">Činohra</button>
+            <button class="filter-btn" data-genre="Muzikál">Muzikál</button>
+        </div>
     </header>
 
-    <div id="map"></div>
+    <div id="globeViz"></div>
 
-    <!-- Leaflet JS -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Vyskakovací karta detailu divadla -->
+    <div id="theater-card">
+        <button class="close-btn" onclick="closeCard()">&times;</button>
+        <h3 id="card-title">Název divadla</h3>
+        <span class="theater-city" id="card-city">Město</span>
+        <div class="genre-tags" id="card-genres"></div>
+        <div class="repertoire-box">
+            <strong>Stálice a aktuální tipy:</strong>
+            <ul id="card-shows"></ul>
+        </div>
+        <a id="card-link" href="#" target="_blank" rel="noopener noreferrer" class="program-btn">
+            Zobrazit aktuální program ➔
+        </a>
+    </div>
+
     <script>
-        // Inicializace mapy vycentrované na Evropu/svět
-        const map = L.map('map').setView([35, 15], 3);
-
-        // Načtení čistých mapových podkladů CartoDB Positron (ideální pro barevné tónování)
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO',
-            subdomains: 'abcd',
-            maxZoom: 18
-        }).addTo(map);
-
-        // Vlastní růžová ikona špendlíku
-        const pinkIcon = L.divIcon({
-            className: 'custom-div-icon',
-            html: "<div class='custom-pin'></div>",
-            iconSize: [22, 22],
-            iconAnchor: [11, 22],
-            popupAnchor: [0, -22]
-        });
-
-        // Seznam slavných světových divadel (snadno upravitelný)
+        // Databáze slavných světových divadel s žánry
         const theaters = [
             {
                 name: "Národní divadlo",
                 city: "Praha, Česko",
-                coords: [50.0811, 14.4136],
+                lat: 50.0811,
+                lng: 14.4136,
+                genres: ["Opera", "Balet", "Činohra"],
                 shows: ["Rusalka", "Labutí jezero", "Lucerna"],
                 url: "https://www.narodni-divadlo.cz/cs/program"
             },
             {
-                name: "Palais Garnier (Opéra de Paris)",
+                name: "Palais Garnier",
                 city: "Paříž, Francie",
-                coords: [48.8719, 2.3316],
+                lat: 48.8719,
+                lng: 2.3316,
+                genres: ["Opera", "Balet"],
                 shows: ["Carmen", "Louskáček", "La Traviata"],
                 url: "https://www.operadeparis.fr/en/programme"
             },
             {
+                name: "Comédie-Française",
+                city: "Paříž, Francie",
+                lat: 48.8635,
+                lng: 2.3358,
+                genres: ["Činohra"],
+                shows: ["Lakomec", "Cyrano z Bergeracu"],
+                url: "https://www.comedie-francaise.fr/en/programme"
+            },
+            {
                 name: "Teatro alla Scala",
                 city: "Milán, Itálie",
-                coords: [45.4675, 9.1896],
+                lat: 45.4675,
+                lng: 9.1896,
+                genres: ["Opera", "Balet"],
                 shows: ["Aida", "Tosca", "Giselle"],
                 url: "https://www.teatroallascala.org/en/season/index.html"
             },
             {
                 name: "Royal Opera House",
                 city: "Londýn, Velká Británie",
-                coords: [51.5129, -0.1222],
+                lat: 51.5129,
+                lng: -0.1222,
+                genres: ["Opera", "Balet"],
                 shows: ["Romeo a Julie", "Kouzelná flétna"],
                 url: "https://www.rbo.org.uk/tickets-and-events"
             },
             {
+                name: "Shakespeare's Globe",
+                city: "Londýn, Velká Británie",
+                lat: 51.5081,
+                lng: -0.0972,
+                genres: ["Činohra"],
+                shows: ["Hamlet", "Sen noci svatojánské"],
+                url: "https://www.shakespearesglobe.com/whats-on/"
+            },
+            {
                 name: "Wiener Staatsoper",
                 city: "Vídeň, Rakousko",
-                coords: [48.2032, 16.3690],
+                lat: 48.2032,
+                lng: 16.3690,
+                genres: ["Opera", "Balet"],
                 shows: ["Netopýr", "Figarova svatba"],
                 url: "https://www.wiener-staatsoper.at/en/calendar/"
             },
             {
                 name: "Metropolitan Opera",
                 city: "New York, USA",
-                coords: [40.7727, -73.9840],
+                lat: 40.7727,
+                lng: -73.9840,
+                genres: ["Opera"],
                 shows: ["Bohéma", "Turandot"],
                 url: "https://www.metopera.org/season/"
             },
             {
+                name: "Broadway (Gershwin Theatre)",
+                city: "New York, USA",
+                lat: 40.7624,
+                lng: -73.9850,
+                genres: ["Muzikál"],
+                shows: ["Wicked", "Fantom opery"],
+                url: "https://www.broadway.com/shows/tickets/"
+            },
+            {
                 name: "Sydney Opera House",
                 city: "Sydney, Austrálie",
-                coords: [-33.8568, 151.2153],
+                lat: -33.8568,
+                lng: 151.2153,
+                genres: ["Opera", "Balet", "Činohra", "Muzikál"],
                 shows: ["Madame Butterfly", "West Side Story"],
                 url: "https://www.sydneyoperahouse.com/whats-on"
             },
             {
                 name: "Teatro Colón",
                 city: "Buenos Aires, Argentina",
-                coords: [-34.6011, -58.3831],
+                lat: -34.6011,
+                lng: -58.3831,
+                genres: ["Opera", "Balet"],
                 shows: ["Don Quijote", "Rigoletto"],
                 url: "https://teatrocolon.org.ar/en/season"
-            },
-            {
-                name: "Kabuki-za",
-                city: "Tokio, Japonsko",
-                coords: [35.6695, 139.7678],
-                shows: ["Tradiční představení Kabuki"],
-                url: "https://www.kabukiweb.net/theatres/kabukiza/"
             }
         ];
 
-        // Vykreslení špendlíků na mapu
-        theaters.forEach(theater => {
-            const showsList = theater.shows.map(show => `<li>${show}</li>`).join('');
-            
-            const popupContent = `
-                <div class="theater-popup">
-                    <h3>${theater.name}</h3>
-                    <span class="theater-city">${theater.city}</span>
-                    <div class="repertoire-box">
-                        <strong>Stálice a aktuální tipy:</strong>
-                        <ul>${showsList}</ul>
-                    </div>
-                    <a href="${theater.url}" target="_blank" rel="noopener noreferrer" class="program-btn">
-                        Zobrazit dnešní program ➔
-                    </a>
-                </div>
-            `;
+        // Inicializace 3D zeměkoule
+        const globe = Globe()
+            (document.getElementById('globeViz'))
+            .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+            .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
+            .backgroundColor('rgba(0,0,0,0)') // Průhledné pozadí, aby vyniklo růžové CSS pozadí
+            .atmosphereColor('#f48fb1') // Růžová atmosféra kolem zeměkoule
+            .atmosphereAltitude(0.18)
+            .htmlElementsData(theaters)
+            .htmlElement(d => {
+                const el = document.createElement('div');
+                el.className = 'pin-wrapper';
+                el.innerHTML = `
+                    <div class="pin-dot"></div>
+                    <div class="pin-label">${d.name}</div>
+                `;
+                el.onclick = () => showTheaterCard(d);
+                return el;
+            });
 
-            L.marker(theater.coords, { icon: pinkIcon })
-                .addTo(map)
-                .bindPopup(popupContent);
+        // Nastavení výchozího pohledu na Evropu a jemné otáčení
+        globe.pointOfView({ lat: 46, lng: 12, altitude: 1.8 });
+        globe.controls().autoRotate = true;
+        globe.controls().autoRotateSpeed = 0.4;
+
+        // Zastavení otáčení při interakci uživatele
+        globe.controls().addEventListener('start', () => {
+            globe.controls().autoRotate = false;
+        });
+
+        // Přizpůsobení velikosti při změně okna
+        window.addEventListener('resize', () => {
+            globe.width(window.innerWidth);
+            globe.height(window.innerHeight);
+        });
+
+        // Zobrazení karty divadla
+        function showTheaterCard(theater) {
+            document.getElementById('card-title').textContent = theater.name;
+            document.getElementById('card-city').textContent = theater.city;
+            
+            // Žánry
+            const genresContainer = document.getElementById('card-genres');
+            genresContainer.innerHTML = theater.genres.map(g => `<span class="genre-tag">${g}</span>`).join('');
+
+            // Představení
+            const showsList = document.getElementById('card-shows');
+            showsList.innerHTML = theater.shows.map(s => `<li>${s}</li>`).join('');
+
+            // Odkaz
+            document.getElementById('card-link').href = theater.url;
+
+            // Zobrazit kartu a pootočit glóbus na divadlo
+            document.getElementById('theater-card').style.display = 'block';
+            globe.pointOfView({ lat: theater.lat, lng: theater.lng, altitude: 1.4 }, 800);
+        }
+
+        function closeCard() {
+            document.getElementById('theater-card').style.display = 'none';
+        }
+
+        // Logika filtrování podle žánrů
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        filterButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                // Změna aktivního tlačítka
+                filterButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                const selectedGenre = btn.getAttribute('data-genre');
+                closeCard();
+
+                if (selectedGenre === 'all') {
+                    globe.htmlElementsData(theaters);
+                } else {
+                    const filtered = theaters.filter(t => t.genres.includes(selectedGenre));
+                    globe.htmlElementsData(filtered);
+                }
+            });
         });
     </script>
 </body>
