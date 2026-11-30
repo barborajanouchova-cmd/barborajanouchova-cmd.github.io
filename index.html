@@ -1,1 +1,280 @@
-Dobrý den.
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Světová divadla | Růžová mapa kultury</title>
+    
+    <!-- Leaflet CSS pro interaktivní mapu -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts pro elegantní písmo -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,600&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-pink: #fff0f5;
+            --primary-pink: #d81b60;
+            --soft-pink: #f8bbd0;
+            --dark-rose: #880e4f;
+            --text-color: #4a1525;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--bg-pink);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%);
+            padding: 15px 30px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(216, 27, 96, 0.15);
+            z-index: 1000;
+            border-bottom: 2px solid #f48fb1;
+        }
+
+        header h1 {
+            margin: 0;
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem;
+            color: var(--dark-rose);
+            letter-spacing: 0.5px;
+        }
+
+        header p {
+            margin: 5px 0 0;
+            font-size: 0.95rem;
+            color: var(--primary-pink);
+        }
+
+        #map {
+            flex-grow: 1;
+            width: 100%;
+            z-index: 1;
+        }
+
+        /* Růžový filtr pro mapové podklady */
+        .leaflet-tile-pane {
+            filter: sepia(25%) hue-rotate(305deg) saturate(140%) brightness(98%);
+        }
+
+        /* Vlastní růžové špendlíky */
+        .custom-pin {
+            background-color: var(--primary-pink);
+            width: 22px;
+            height: 22px;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            border: 3px solid #ffffff;
+            box-shadow: 0 3px 8px rgba(136, 14, 79, 0.5);
+            transition: transform 0.2s ease;
+        }
+
+        .custom-pin:hover {
+            transform: rotate(-45deg) scale(1.2);
+            background-color: var(--dark-rose);
+        }
+
+        /* Design vyskakovacího okna (Popup) */
+        .leaflet-popup-content-wrapper {
+            background-color: #fff5f8;
+            border: 2px solid var(--soft-pink);
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(216, 27, 96, 0.2);
+        }
+
+        .leaflet-popup-tip {
+            background-color: #fff5f8;
+            border-bottom: 2px solid var(--soft-pink);
+            border-right: 2px solid var(--soft-pink);
+        }
+
+        .theater-popup {
+            padding: 5px;
+            max-width: 260px;
+        }
+
+        .theater-popup h3 {
+            margin: 0 0 4px;
+            font-family: 'Playfair Display', serif;
+            color: var(--dark-rose);
+            font-size: 1.2rem;
+        }
+
+        .theater-city {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--primary-pink);
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .repertoire-box {
+            background-color: #ffffff;
+            border-left: 3px solid var(--primary-pink);
+            padding: 8px 10px;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
+        }
+
+        .repertoire-box strong {
+            display: block;
+            margin-bottom: 4px;
+            color: var(--dark-rose);
+        }
+
+        .repertoire-box ul {
+            margin: 0;
+            padding-left: 16px;
+        }
+
+        .program-btn {
+            display: block;
+            text-align: center;
+            background-color: var(--primary-pink);
+            color: #ffffff !important;
+            text-decoration: none;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: background-color 0.2s ease;
+        }
+
+        .program-btn:hover {
+            background-color: var(--dark-rose);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Světová divadla & Aktuální program</h1>
+        <p>Klikni na růžový špendlík a zjisti, co se právě hraje na nejslavnějších scénách světa</p>
+    </header>
+
+    <div id="map"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Inicializace mapy vycentrované na Evropu/svět
+        const map = L.map('map').setView([35, 15], 3);
+
+        // Načtení čistých mapových podkladů CartoDB Positron (ideální pro barevné tónování)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            subdomains: 'abcd',
+            maxZoom: 18
+        }).addTo(map);
+
+        // Vlastní růžová ikona špendlíku
+        const pinkIcon = L.divIcon({
+            className: 'custom-div-icon',
+            html: "<div class='custom-pin'></div>",
+            iconSize: [22, 22],
+            iconAnchor: [11, 22],
+            popupAnchor: [0, -22]
+        });
+
+        // Seznam slavných světových divadel (snadno upravitelný)
+        const theaters = [
+            {
+                name: "Národní divadlo",
+                city: "Praha, Česko",
+                coords: [50.0811, 14.4136],
+                shows: ["Rusalka", "Labutí jezero", "Lucerna"],
+                url: "https://www.narodni-divadlo.cz/cs/program"
+            },
+            {
+                name: "Palais Garnier (Opéra de Paris)",
+                city: "Paříž, Francie",
+                coords: [48.8719, 2.3316],
+                shows: ["Carmen", "Louskáček", "La Traviata"],
+                url: "https://www.operadeparis.fr/en/programme"
+            },
+            {
+                name: "Teatro alla Scala",
+                city: "Milán, Itálie",
+                coords: [45.4675, 9.1896],
+                shows: ["Aida", "Tosca", "Giselle"],
+                url: "https://www.teatroallascala.org/en/season/index.html"
+            },
+            {
+                name: "Royal Opera House",
+                city: "Londýn, Velká Británie",
+                coords: [51.5129, -0.1222],
+                shows: ["Romeo a Julie", "Kouzelná flétna"],
+                url: "https://www.rbo.org.uk/tickets-and-events"
+            },
+            {
+                name: "Wiener Staatsoper",
+                city: "Vídeň, Rakousko",
+                coords: [48.2032, 16.3690],
+                shows: ["Netopýr", "Figarova svatba"],
+                url: "https://www.wiener-staatsoper.at/en/calendar/"
+            },
+            {
+                name: "Metropolitan Opera",
+                city: "New York, USA",
+                coords: [40.7727, -73.9840],
+                shows: ["Bohéma", "Turandot"],
+                url: "https://www.metopera.org/season/"
+            },
+            {
+                name: "Sydney Opera House",
+                city: "Sydney, Austrálie",
+                coords: [-33.8568, 151.2153],
+                shows: ["Madame Butterfly", "West Side Story"],
+                url: "https://www.sydneyoperahouse.com/whats-on"
+            },
+            {
+                name: "Teatro Colón",
+                city: "Buenos Aires, Argentina",
+                coords: [-34.6011, -58.3831],
+                shows: ["Don Quijote", "Rigoletto"],
+                url: "https://teatrocolon.org.ar/en/season"
+            },
+            {
+                name: "Kabuki-za",
+                city: "Tokio, Japonsko",
+                coords: [35.6695, 139.7678],
+                shows: ["Tradiční představení Kabuki"],
+                url: "https://www.kabukiweb.net/theatres/kabukiza/"
+            }
+        ];
+
+        // Vykreslení špendlíků na mapu
+        theaters.forEach(theater => {
+            const showsList = theater.shows.map(show => `<li>${show}</li>`).join('');
+            
+            const popupContent = `
+                <div class="theater-popup">
+                    <h3>${theater.name}</h3>
+                    <span class="theater-city">${theater.city}</span>
+                    <div class="repertoire-box">
+                        <strong>Stálice a aktuální tipy:</strong>
+                        <ul>${showsList}</ul>
+                    </div>
+                    <a href="${theater.url}" target="_blank" rel="noopener noreferrer" class="program-btn">
+                        Zobrazit dnešní program ➔
+                    </a>
+                </div>
+            `;
+
+            L.marker(theater.coords, { icon: pinkIcon })
+                .addTo(map)
+                .bindPopup(popupContent);
+        });
+    </script>
+</body>
+</html>
